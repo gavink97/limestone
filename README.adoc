@@ -23,8 +23,9 @@ docker pull gavink97/limestone-inventory
 docker pull gavink97/limestone-checkout
 ```
 
-For documentation regarding the Limestone Store please refer to the limestone-store repository
-https://github.com/gavink97/limestone-store:"limestone-store"
+For documentation regarding the Limestone Store please refer to the limestone-store repository:
+
+https://github.com/gavink97/limestone-store
 
 == Caddyfile
 
