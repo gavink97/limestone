@@ -1,0 +1,10 @@
+services:
+  limestone:
+    image: gavink97/limestone
+    build:
+      context: .
+      dockerfile: Dockerfile
+      x-bake:
+        platforms:
+          - linux/amd64
+          - linux/arm64

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -60,6 +61,9 @@ type PoolConfig struct {
 	ScaleInCooldown  time.Duration          `json:"scale_in_cooldown,omitempty"`
 	DrainGrace       time.Duration          `json:"drain_grace,omitempty"`
 	ServiceProvider  *ServiceProviderConfig `json:"service_provider,omitempty"`
+	Environment      map[string]string      `json:"environment,omitempty"`
+	Volumes          []string               `json:"volumes,omitempty"`
+	DependsOn        []string               `json:"depends_on,omitempty"`
 }
 
 func defaultPoolConfig() *PoolConfig {
@@ -74,6 +78,9 @@ func defaultPoolConfig() *PoolConfig {
 		ScaleOutCooldown: 5 * time.Second,
 		ScaleInCooldown:  30 * time.Second,
 		DrainGrace:       10 * time.Second,
+		Environment:      nil,
+		Volumes:          nil,
+		DependsOn:        nil,
 	}
 }
 
@@ -199,6 +206,26 @@ func (a *App) Provision(ctx caddy.Context) error {
 			pc.ServiceProvider = a.DefaultServiceProvider
 		}
 
+		if len(a.DefaultPoolConfig.Environment) > 0 {
+			if pc.Environment == nil {
+				pc.Environment = make(map[string]string, len(a.DefaultPoolConfig.Environment))
+			}
+
+			CopyNoOverwrites(pc.Environment, a.DefaultPoolConfig.Environment)
+		}
+
+		for _, s := range a.DefaultPoolConfig.Volumes {
+			if !slices.Contains(pc.Volumes, s) {
+				pc.Volumes = append(pc.Volumes, s)
+			}
+		}
+
+		for _, s := range a.DefaultPoolConfig.DependsOn {
+			if !slices.Contains(pc.DependsOn, s) {
+				pc.DependsOn = append(pc.DependsOn, s)
+			}
+		}
+
 		a.Pools[i] = pc
 		a.states[pc.Name] = &poolState{cfg: pc}
 	}
@@ -294,18 +321,16 @@ func (a *App) Cleanup() error {
 	return nil
 }
 
-// Route decides which pool serves a request. STAND-IN for the DB-backed
-// resolver: replace with a TTL-cached lookup + singleflight when you wire
-// in a real database.
-
-// rules prints nil
 func (a *App) Route(r *http.Request) string {
 	for _, rule := range a.Rules {
-		if strings.HasPrefix(r.URL.Path, rule.Prefix) {
+		if rest, ok := strings.CutPrefix(r.URL.Path, rule.Prefix); ok {
+			r.URL.Path = rest
+			if r.URL.Path == "" {
+				r.URL.Path = "/"
+			}
 			return rule.Pool
 		}
 	}
-
 	return a.DefaultPool
 }
 

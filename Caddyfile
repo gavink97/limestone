@@ -11,6 +11,12 @@
 			scale_out_cooldown 3s
 			scale_in_cooldown 15s
 			drain_grace 5s
+
+			environment {
+				MONGODB_URI mongodb://mongo:27017/
+				CATALOG_URI http://catalog:5001
+				INVENTORY_URI http://inventory:5002
+			}
 		}
 
 		rules {
@@ -20,24 +26,42 @@
 		}
 
 		pool catalog {
-			image traefik/whoami
-			backend_port 80
-			health_path /
+			image gavink97/limestone-catalog
+			backend_port 5001
+			health_path /items
 			max 2
+
+			environment {
+				DEMO_MODE 1
+      			DEMO_SAMPLE_FILE /demo/sample.json
+			}
+
+			volumes {
+				/Users/gavinkondrath/projects/limestone/sample.json:/demo/sample.json
+			}
+
+			depends_on {
+				inventory
+			}
 		}
 
 		pool inventory {
-			image traefik/whoami
-			backend_port 80
-			health_path /
-			max 4
+			image gavink97/limestone-inventory
+			backend_port 5002
+			health_path /stock
+			max 8
 		}
 
 		pool checkout {
-			image traefik/whoami
-			backend_port 80
-			health_path /
-			max 12
+			image gavink97/limestone-checkout
+			backend_port 5003
+			health_path /order
+			max 4
+			
+			depends_on {
+				catalog
+				inventory
+			}
 		}
 	}
 }

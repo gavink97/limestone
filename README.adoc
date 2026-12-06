@@ -1,7 +1,7 @@
 = Limestone
 ifdef::env-github[]
 Gavin Kondrath <78187175+gavink97@users.noreply.github.com>
-v1.0, 2026-11-22
+v1.0, 2026-12-06
 :homepage: https://gav.ink
 endif::[]
 :toc:
@@ -18,8 +18,13 @@ docker-compose
 
 Ensure you have any docker images you need pulled (or built) before starting Limestone. For example:
 ```
-docker pull traefik/whoami
+docker pull gavink97/limestone-catalog
+docker pull gavink97/limestone-inventory
+docker pull gavink97/limestone-checkout
 ```
+
+For documentation regarding the Limestone Store please refer to the limestone-store repository
+https://github.com/gavink97/limestone-store:"limestone-store"
 
 == Caddyfile
 
@@ -51,6 +56,9 @@ default_pool_config {
 	scale_out_cooldown 3s
 	scale_in_cooldown 15s
 	drain_grace 5s
+	environment nil
+	volumes nil
+	depends_on nil
 }
 ```
 
@@ -78,6 +86,15 @@ pool {pool_name} {
 	scale_out_cooldown 3s
 	scale_in_cooldown 15s
 	drain_grace 5s
+	environment {
+		test 123
+	}
+	volumes {
+		/abs/path/to/resource:/path/in/docker
+	}
+	depends_on {
+		{internal_pool}
+	}
 }
 ```
 

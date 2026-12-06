@@ -197,6 +197,32 @@ func parsePoolOption(pc *PoolConfig, d *caddyfile.Dispenser) error {
 
 		pc.ServiceProvider = spc
 
+	case "environment":
+		if pc.Environment == nil {
+			pc.Environment = make(map[string]string)
+		}
+
+		for sub := d.Nesting(); d.NextBlock(sub); {
+			key := d.Val()
+
+			if !d.NextArg() {
+				return d.ArgErr()
+			}
+
+			value := d.Val()
+			pc.Environment[key] = value
+		}
+
+	case "volumes":
+		for sub := d.Nesting(); d.NextBlock(sub); {
+			pc.Volumes = append(pc.Volumes, d.Val())
+		}
+
+	case "depends_on":
+		for sub := d.Nesting(); d.NextBlock(sub); {
+			pc.DependsOn = append(pc.DependsOn, d.Val())
+		}
+
 	default:
 		return d.Errf("unknown pool option: %s", d.Val())
 	}

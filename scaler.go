@@ -98,7 +98,7 @@ func (a *App) spawnOne(ctx context.Context, st *poolState) {
 	spawnCtx, cancel := context.WithTimeout(ctx, time.Duration(a.SpawnTimeout))
 	defer cancel()
 
-	inst, err := a.prov.Start(spawnCtx, st.cfg)
+	inst, err := a.prov.Start(spawnCtx, st.cfg, a.states)
 	if err != nil {
 		a.logger.Error("provision failed", zap.String("pool", st.cfg.Name), zap.Error(err))
 		return

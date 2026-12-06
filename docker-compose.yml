@@ -6,6 +6,36 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./Caddyfile:/etc/caddy/Caddyfile
     networks: [internal]
+    depends_on:
+      mongo:
+        condition: service_healthy
+  mongo:
+    image: mongo:8.3
+    restart: always
+    expose: [27017]
+    volumes:
+      - mongo_data:/data/db:rw
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  mongo-express:
+    image: mongo-express
+    restart: always
+    ports:
+      - 8081:8081
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://mongo:27017/
+      ME_CONFIG_BASICAUTH_ENABLED: false
+      ME_CONFIG_BASICAUTH_USERNAME: user
+      ME_CONFIG_BASICAUTH_PASSWORD: pass
+    networks: [internal]
+    depends_on:
+      - mongo
 networks:
   internal:
     name: internal
+volumes:
+  mongo_data:

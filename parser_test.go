@@ -57,6 +57,18 @@ var sampleCaddyfiles = [][]byte{
 			scale_out_cooldown 3s
 			scale_in_cooldown 15s
 			drain_grace 5s
+
+			environment {
+				test 123
+			}
+
+			volumes {
+				./sample.json:/demo/sample.json:r
+			}
+
+			depends_on {
+				mongo
+			}
 		}
 
 		rules {
@@ -70,6 +82,14 @@ var sampleCaddyfiles = [][]byte{
 			backend_port 80
 			health_path /
 			max 2
+
+			environment {
+				test 456
+			}
+
+			depends_on {
+				inventory
+			}
 		}
 
 		pool inventory {
@@ -77,6 +97,10 @@ var sampleCaddyfiles = [][]byte{
 			backend_port 80
 			health_path /
 			max 4
+
+			environment {
+				test 678
+			}
 		}
 
 		pool checkout {
@@ -85,6 +109,11 @@ var sampleCaddyfiles = [][]byte{
 			health_path /
 			min 2
 			max 12
+
+			depends_on {
+				catalog
+				inventory
+			}
 		}
 
 
@@ -136,6 +165,9 @@ var sampleApps = []*App{
 			ScaleOutCooldown: 3 * time.Second,
 			ScaleInCooldown:  15 * time.Second,
 			DrainGrace:       5 * time.Second,
+			Environment:      map[string]string{"test": "123"},
+			Volumes:          []string{"./sample.json:/demo/sample.json:r"},
+			DependsOn:        []string{"mongo"},
 		},
 		Rules: []RouteRule{
 			{
@@ -158,6 +190,8 @@ var sampleApps = []*App{
 				BackendPort: 80,
 				HealthPath:  "/",
 				Max:         2,
+				Environment: map[string]string{"test": "456"},
+				DependsOn:   []string{"inventory"},
 			},
 			{
 				Name:        "inventory",
@@ -165,6 +199,7 @@ var sampleApps = []*App{
 				BackendPort: 80,
 				HealthPath:  "/",
 				Max:         4,
+				Environment: map[string]string{"test": "678"},
 			},
 			{
 				Name:        "checkout",
@@ -173,6 +208,7 @@ var sampleApps = []*App{
 				HealthPath:  "/",
 				Min:         2,
 				Max:         12,
+				DependsOn:   []string{"catalog", "inventory"},
 			},
 		},
 	}}

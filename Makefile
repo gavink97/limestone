@@ -22,3 +22,7 @@ test-reconciler:
 .PHONY: test-load
 test-load:
 	hey -z 30s http://localhost:8080/
+
+.PHONY: docker
+docker:
+	docker buildx bake -f docker-compose.build.yml --push

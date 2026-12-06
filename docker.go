@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/caddyserver/caddy/v2"
@@ -34,21 +36,55 @@ type DockerProvisioner struct {
 }
 
 // moby doesn't write a response on api calls, maybe a good first issue for moby
-func (p *DockerProvisioner) Start(ctx context.Context, pc PoolConfig) (Instance, error) {
+func (p *DockerProvisioner) Start(ctx context.Context, pc PoolConfig, knownPools map[string]*poolState) (Instance, error) {
 	ctx, cancel := context.WithTimeout(ctx, p.spawnTimeout)
 	defer cancel()
 
+	err := p.waitForDependencies(ctx, pc, knownPools)
+	if err != nil {
+		return Instance{}, err
+	}
+
 	name := fmt.Sprintf("limestone-%s-%s", pc.Name, randHex(4))
+
+	var environment []string
+	if pc.Environment != nil {
+		for k, v := range pc.Environment {
+			environment = append(environment, fmt.Sprintf("%s=%s", k, v))
+		}
+	}
+
+	var binds []string
+	for _, v := range pc.Volumes {
+		parts := strings.SplitN(v, ":", 2)
+		if len(parts) != 2 {
+			return Instance{}, fmt.Errorf("invalid volume spec %q", v)
+		}
+
+		hostPath, err := filepath.Abs(strings.TrimSpace(parts[0]))
+		if err != nil {
+			return Instance{}, fmt.Errorf("resolve volume %q: %w", v, err)
+		}
+
+		binds = append(binds, hostPath+":"+parts[1])
+	}
+
 	ctr, err := p.cli.ContainerCreate(ctx,
 		client.ContainerCreateOptions{
 			Name: name,
 			Config: &container.Config{
 				Image:  pc.Image,
 				Labels: map[string]string{lblOwner: p.owner, lblPool: pc.Name},
+				Env:    environment,
+			},
+			HostConfig: &container.HostConfig{
+				Binds: binds,
 			},
 			NetworkingConfig: &network.NetworkingConfig{
 				EndpointsConfig: map[string]*network.EndpointSettings{
-					p.network: {},
+					p.network: {
+						Aliases: []string{pc.Name},
+					},
 				},
 			},
 		})
@@ -196,4 +232,19 @@ func randHex(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
 	return hex.EncodeToString(b)
+}
+
+func (p *DockerProvisioner) waitForDependencies(ctx context.Context, pc PoolConfig, knownPools map[string]*poolState) error {
+	for _, depName := range pc.DependsOn {
+		dep, ok := knownPools[depName]
+		if !ok {
+			return fmt.Errorf("unknown dependency pool %q", depName)
+		}
+
+		dial := net.JoinHostPort(depName, strconv.Itoa(dep.cfg.BackendPort))
+		if err := p.probeOnce(ctx, dial, dep.cfg.HealthPath); err != nil {
+			return fmt.Errorf("dependency %s not healthy: %w", depName, err)
+		}
+	}
+	return nil
 }
