@@ -11,13 +11,17 @@ services:
         condition: service_healthy
   mongo:
     image: mongo:8.3
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
     restart: always
     expose: [27017]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - mongo_data:/data/db:rw
+      - mongo_config:/data/configdb:rw
     networks: [internal]
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      test: echo "try { rs.status() } catch (err) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongo:27017'}]}) }" | mongosh --port 27017 --quiet
       interval: 10s
       timeout: 5s
       retries: 5
@@ -39,3 +43,4 @@ networks:
     name: internal
 volumes:
   mongo_data:
+  mongo_config:
